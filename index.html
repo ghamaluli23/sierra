@@ -1,0 +1,1154 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sierra Tactical Registry — Database & ID Card Exporter</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <style>
+    :root {
+      --bg: #090c10;
+      --surface: #0e131a;
+      --border: #1e293b;
+      --text: #e6edf3;
+      --muted: #94a3b8;
+      --cyan: #22d3ee;
+      --crimson: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+    }
+    .hidden { display: none !important; }
+    button, input, select, textarea { font-family: inherit; }
+    button { cursor: pointer; }
+    .mono { font-family: "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; }
+    .display { font-family: "Rajdhani", sans-serif; }
+    .tactical { font-family: "Orbitron", "Rajdhani", sans-serif; }
+
+    /* Top Header */
+    .topbar {
+      height: 60px;
+      background: #0c1016;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 24px;
+      position: sticky; top: 0; z-index: 30;
+    }
+    .brand { font-family: "Orbitron", sans-serif; font-weight: 700; font-size: 14px; letter-spacing: 0.12em; color: #fff; }
+    .topbar-actions { display: flex; align-items: center; gap: 10px; }
+
+    /* Buttons & Inputs */
+    .btn {
+      height: 38px; padding: 0 14px; font-size: 13px; font-weight: 600;
+      border: 1px solid #334155; background: transparent; color: #e2e8f0;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: background 150ms ease, border-color 150ms ease;
+    }
+    .btn:hover { background: #1e293b; }
+    .btn-primary {
+      background: var(--cyan); border-color: var(--cyan); color: #041016;
+    }
+    .btn-primary:hover { background: #67e8f9; }
+    .btn-danger:hover { border-color: rgba(239,68,68,.6); background: rgba(127,29,29,.35); color: #fecaca; }
+    .input, .select, .textarea {
+      width: 100%; background: var(--bg); border: 1px solid #334155; color: #fff;
+      padding: 0 12px; font-size: 13px; height: 40px; outline: none;
+    }
+    .textarea { height: auto; padding: 10px 12px; resize: vertical; min-height: 76px; }
+    .input:focus, .select:focus, .textarea:focus { border-color: var(--cyan); }
+    .label { display: block; font-size: 12px; color: #cbd5e1; margin-bottom: 6px; font-weight: 500; }
+
+    /* Login */
+    .login-wrap {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px;
+    }
+    .login-card {
+      width: 100%; max-width: 420px; background: var(--surface); border: 1px solid var(--border); padding: 32px;
+    }
+    .login-title { margin: 0 0 4px; font-family: "Rajdhani", sans-serif; font-size: 24px; font-weight: 700; color: #fff; }
+    .login-sub { margin: 0 0 24px; font-size: 12px; color: var(--muted); }
+    .field { margin-bottom: 14px; }
+    .notice {
+      padding: 10px 12px; font-size: 12px; margin-bottom: 14px;
+      border: 1px solid rgba(239,68,68,.45); background: rgba(69,10,10,.35); color: #fecaca;
+    }
+    .notice-ok {
+      border-color: rgba(34,211,238,.45); background: rgba(8,51,68,.35); color: #a5f3fc;
+    }
+
+    /* Main Workspace */
+    .container { max-width: 1440px; margin: 0 auto; padding: 24px; }
+    .toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 14px; padding-bottom: 18px; border-bottom: 1px solid var(--border);
+    }
+    .toolbar-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .grid-main {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 24px; align-items: start;
+    }
+    @media (max-width: 1024px) {
+      .grid-main { grid-template-columns: 1fr; }
+    }
+    .panel { background: var(--surface); border: 1px solid var(--border); }
+    .roster-head, .roster-row {
+      display: grid; grid-template-columns: 2fr 1.2fr 0.9fr 0.8fr; gap: 12px;
+      padding: 12px 16px; align-items: center;
+    }
+    .roster-head {
+      font-size: 11px; color: var(--muted); border-bottom: 1px solid var(--border);
+    }
+    .roster-list { max-height: 680px; overflow-y: auto; }
+    .roster-row {
+      width: 100%; border: 0; border-bottom: 1px solid rgba(30,41,59,.7);
+      background: transparent; color: var(--text); text-align: left; font-size: 13px;
+    }
+    .roster-row:hover { background: rgba(30,41,59,.45); }
+    .roster-row.active { background: rgba(8,51,68,.45); }
+    .avatar-mini {
+      width: 38px; height: 38px; border: 1px solid #334155; background: #0f172a;
+      display: flex; align-items: center; justify-content: center;
+      font-family: "Orbitron", sans-serif; font-size: 11px; color: var(--cyan);
+      overflow: hidden; flex-shrink: 0;
+    }
+    .avatar-mini img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+
+    /* Detail Preview */
+    .detail-panel { padding: 20px; }
+    .detail-head {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
+    }
+    .style-bar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+      margin: 14px 0; font-size: 12px; color: var(--muted);
+    }
+    .preview-stage {
+      background: #06080c; border: 1px solid var(--border);
+      padding: 20px 10px; display: flex; flex-direction: column; align-items: center;
+      overflow-x: auto;
+    }
+    .preview-scaler-box {
+      width: 378px; height: 560px; position: relative; overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0,0,0,.75);
+    }
+    .preview-scaler-inner {
+      width: 1080px; height: 1600px; transform: scale(0.35); transform-origin: top left;
+    }
+
+    /* Tactical ID Card Exact 1080x1600 */
+    .tactical-card {
+      width: 1080px; height: 1600px; position: relative; overflow: hidden;
+      color: #f1f5f9; font-family: "Rajdhani", sans-serif;
+      background-color: #080b10;
+      background-image:
+        linear-gradient(135deg, rgba(255,255,255,0.03) 25%, transparent 25%),
+        linear-gradient(225deg, rgba(255,255,255,0.03) 25%, transparent 25%),
+        linear-gradient(45deg, rgba(255,255,255,0.025) 25%, transparent 25%),
+        linear-gradient(315deg, rgba(255,255,255,0.02) 25%, #070a0e 25%);
+      background-position: 8px 0, 8px 0, 0 0, 0 0;
+      background-size: 16px 16px;
+    }
+    .card-content {
+      position: relative; z-index: 2; height: 100%;
+      padding: 74px 86px 76px;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .offscreen-export {
+      position: fixed; left: -12000px; top: 0;
+      width: 1080px; height: 1600px; pointer-events: none; z-index: -1;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.78);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-box {
+      width: 100%; max-width: 680px; max-height: 92vh; overflow-y: auto;
+      background: var(--surface); border: 1px solid #334155;
+    }
+    .modal-head {
+      padding: 16px 22px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .modal-body { padding: 22px; }
+    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+    @media (max-width: 640px) {
+      .form-grid-2, .form-grid-3 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <!-- LOGIN VIEW -->
+  <div id="login-view" class="login-wrap hidden">
+    <div class="login-card">
+      <button type="button" id="back-to-public-btn" class="btn" style="height:28px;padding:0 10px;font-size:11px;margin-bottom:16px;">← Kembali ke Database</button>
+      <h1 class="login-title">Sierra Tactical Registry</h1>
+      <p class="login-sub">Personnel Dossier &amp; High-Res Tactical ID Card Exporter</p>
+
+      <div id="login-error" class="notice hidden"></div>
+
+      <form id="login-form">
+        <div class="field">
+          <label class="label" for="login-user">Username</label>
+          <input id="login-user" class="input" type="text" placeholder="Sierra" required />
+        </div>
+        <div class="field">
+          <label class="label" for="login-pass">Password</label>
+          <input id="login-pass" class="input" type="password" placeholder="••••••••" required />
+        </div>
+        <button id="login-btn" type="submit" class="btn btn-primary" style="width:100%; height:42px; margin-top:6px;">
+          Sign In
+        </button>
+      </form>
+
+      <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--border); font-size:12px; color:var(--muted); display:flex; justify-content:space-between; align-items:center;">
+        <!--<span id="api-mode-hint">Default: Sierra / Sierra12</span> -->
+
+        <button type="button" id="open-api-login-btn" class="btn" style="height:30px; padding:0 10px; font-size:11px;">
+          Atur URL API
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- APP VIEW -->
+  <div id="app-view">
+    <header class="topbar">
+      <div class="brand">SIERRA REGISTRY</div>
+      <div class="topbar-actions">
+        <button type="button" id="open-api-btn" class="btn hidden">API URL</button>
+        <button type="button" id="signin-nav-btn" class="btn">Sign In</button>
+        <button type="button" id="logout-btn" class="btn hidden">Sign Out</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <div class="toolbar">
+        <div>
+          <h2 class="display" style="margin:0; font-size:26px; font-weight:700;">Personnel Database</h2>
+          <div id="roster-count" style="font-size:12px; color:var(--muted); margin-top:2px;"></div>
+        </div>
+        <div class="toolbar-controls">
+          <input id="search-input" class="input" style="width:230px; height:38px;" type="text" placeholder="Cari codename, nama, ID..." />
+          <select id="org-filter" class="select" style="width:190px; height:38px;">
+            <option value="ALL">Semua Organisasi</option>
+          </select>
+          <button type="button" id="add-agent-btn" class="btn btn-primary">+ Tambah Anggota</button>
+        </div>
+      </div>
+
+      <div class="grid-main">
+        <!-- Left Roster -->
+        <section class="panel">
+          <div class="roster-head">
+            <div>Operative</div>
+            <div>Affiliation</div>
+            <div>ID</div>
+            <div style="text-align:right;">Status</div>
+          </div>
+          <div id="roster-list" class="roster-list"></div>
+        </section>
+
+        <!-- Right Detail + Card Preview -->
+        <section class="panel detail-panel">
+          <div class="detail-head">
+            <div>
+              <div id="detail-codename" class="display" style="font-size:20px; font-weight:700;">—</div>
+              <div id="detail-sub" style="font-size:12px; color:var(--muted);">—</div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" id="edit-agent-btn" class="btn">Edit</button>
+              <button type="button" id="delete-agent-btn" class="btn btn-danger">Hapus</button>
+              <button type="button" id="export-id-btn" class="btn btn-primary">Export Tactical ID</button>
+            </div>
+          </div>
+
+          <div id="export-feedback" class="notice hidden" style="margin-top:12px; margin-bottom:0;"></div>
+
+          <div class="style-bar">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span>Bingkai Foto:</span>
+              <button type="button" id="frame-hex-btn" class="btn" style="height:30px; font-size:12px;">Hexagonal</button>
+              <button type="button" id="frame-chamfer-btn" class="btn" style="height:30px; font-size:12px;">Chamfered</button>
+            </div>
+            <div id="accent-control-wrap" style="display:flex; align-items:center; gap:8px;">
+              <span>Aksen:</span>
+              <button type="button" id="accent-cyan-btn" class="btn" style="height:30px; font-size:12px;">Cyan</button>
+              <button type="button" id="accent-crimson-btn" class="btn" style="height:30px; font-size:12px;">Crimson</button>
+            </div>
+          </div>
+
+          <div class="preview-stage">
+            <div class="preview-scaler-box">
+              <div class="preview-scaler-inner">
+                <div id="preview-card-mount"></div>
+              </div>
+            </div>
+            <div class="mono" style="font-size:11px; color:#64748b; margin-top:10px;">
+              Preview 35% · Output PNG Asli: 1080 × 1600 px
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Off-screen 1080x1600 export mount -->
+  <div class="offscreen-export" aria-hidden="true">
+    <div id="export-card-mount"></div>
+  </div>
+
+  <!-- AGENT FORM MODAL -->
+  <div id="agent-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong id="agent-modal-title">Tambah Anggota</strong>
+        <button type="button" id="close-agent-modal" class="btn" style="height:32px; padding:0 10px;">Tutup</button>
+      </div>
+      <form id="agent-form" class="modal-body">
+        <div class="form-grid-3 field">
+          <div>
+            <label class="label">ID Kode</label>
+            <input id="f-id" class="input mono" required />
+          </div>
+          <div>
+            <label class="label">Clearance</label>
+            <input id="f-clearance" class="input mono" value="LEVEL 7" />
+          </div>
+          <div>
+            <label class="label">Status</label>
+            <select id="f-status" class="select">
+              <option value="ACTIVE">ACTIVE</option>
+              <option value="FIELD OPS">FIELD OPS</option>
+              <option value="STANDBY">STANDBY</option>
+              <option value="COMMAND">COMMAND</option>
+              <option value="COVERT">COVERT</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid-2 field">
+          <div>
+            <label class="label">Codename *</label>
+            <input id="f-codename" class="input" required />
+          </div>
+          <div>
+            <label class="label">Callsign</label>
+            <input id="f-callsign" class="input mono" placeholder="SIERRA-ONE" />
+          </div>
+        </div>
+        <div class="form-grid-2 field">
+          <div>
+            <label class="label">Nama Lengkap *</label>
+            <input id="f-nama" class="input" required />
+          </div>
+          <div>
+            <label class="label">Jenis Kelamin</label>
+            <select id="f-gender" class="select">
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Laki-laki">Laki-laki</option>
+              <option value="Perempuan">Perempuan</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid-2 field">
+          <div>
+            <label class="label">Organisasi / Afiliasi</label>
+            <input id="f-org" class="input" />
+          </div>
+          <div>
+            <label class="label">Aksen Kartu</label>
+            <select id="f-accent" class="select">
+              <option value="cyan">Tactical Cyan</option>
+              <option value="crimson">Tactical Red</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label class="label">Kemampuan (pisahkan dengan koma)</label>
+          <input id="f-skills" class="input" placeholder="Close Quarters, Strategic Command, Recon" />
+        </div>
+        <div class="field">
+          <label class="label">Detail Singkat / Brief Dossier</label>
+          <textarea id="f-brief" class="textarea"></textarea>
+        </div>
+        <div class="field">
+          <label class="label">Foto URL (atau upload gambar lokal)</label>
+          <div style="display:flex; gap:8px;">
+            <input id="f-foto" class="input mono" placeholder="https://..." />
+            <label class="btn" style="white-space:nowrap;">
+              Upload
+              <input id="f-foto-file" type="file" accept="image/*" style="display:none;" />
+            </label>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px;">
+          <button type="button" id="cancel-agent-modal" class="btn">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Data</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- API URL MODAL -->
+  <div id="api-modal" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width:520px;">
+      <div class="modal-head">
+        <strong>Konfigurasi Google Apps Script URL</strong>
+        <button type="button" id="close-api-modal" class="btn" style="height:32px; padding:0 10px;">Tutup</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:12px; color:var(--muted); margin-top:0;">
+          Tempelkan URL Web App dari Google Apps Script (berakhiran <span class="mono">/exec</span>).
+          Jika dikosongkan, aplikasi berjalan otomatis dengan database lokal (localStorage).
+        </p>
+        <div class="field">
+          <label class="label" for="api-url-input">Web App URL</label>
+          <input id="api-url-input" class="input mono" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <div id="api-test-msg" class="notice hidden"></div>
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+          <button type="button" id="test-api-btn" class="btn">Tes Koneksi</button>
+          <button type="button" id="save-api-btn" class="btn btn-primary">Simpan URL</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ============================================================
+     * KONFIGURASI UTAMA — Tempelkan Web App URL Anda di sini
+     * ============================================================ */
+    const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbz7x9zvO8yjAshp3S_lrX7QrlPBC2G14up-a3N1wUUeSEHsLZux-iQjJd0uhVLNfbkYow/exec"; // Contoh: "https://script.google.com/macros/s/AKfy.../exec"
+
+    const LS_API_KEY = "sierra_html_api_url";
+    const LS_DATA_KEY = "sierra_html_agents";
+    const SS_SESSION_KEY = "sierra_html_session";
+
+    const STARTER_AGENTS = [
+      {
+        id: "SHD-0714",
+        nama: "Raka Pratama",
+        codename: "VANGUARD",
+        callsign: "SIERRA-ONE",
+        jenis_kelamin: "Male",
+        organisasi: "Aegis Tactical Division",
+        kemampuan: "Close Quarters, Strategic Command, Rapid Extraction, Stealth Insertion",
+        detail_singkat: "Field commander specializing in high-risk maritime and urban containment operations. Authorized to coordinate multi-agency strike units across Sector 4 and Sector 7.",
+        foto_url: "",
+        clearance: "LEVEL 7",
+        status: "ACTIVE",
+        accent: "cyan"
+      },
+      {
+        id: "SHD-0892",
+        nama: "Elena Voss",
+        codename: "VALKYRIE",
+        callsign: "AEGIS-04",
+        jenis_kelamin: "Female",
+        organisasi: "S.H.I.E.L.D. Tactical",
+        kemampuan: "Counter-Intelligence, Tactical Interrogation, Threat Analysis, Ballistics",
+        detail_singkat: "Senior intelligence lead overseeing covert asset verification and foreign counter-espionage networks.",
+        foto_url: "",
+        clearance: "LEVEL 7",
+        status: "ACTIVE",
+        accent: "cyan"
+      },
+      {
+        id: "SHD-1043",
+        nama: "Daniel Mercer",
+        codename: "KESTREL",
+        callsign: "GHOST-LINK",
+        jenis_kelamin: "Male",
+        organisasi: "Stratos Recon Unit",
+        kemampuan: "Signal Intercept, Cyber Intrusion, Drone Swarm, Cryptography",
+        detail_singkat: "Cyber-reconnaissance specialist engineered for zero-footprint satellite uplinks and real-time battlefield telemetry overrides.",
+        foto_url: "",
+        clearance: "LEVEL 6",
+        status: "FIELD OPS",
+        accent: "crimson"
+      }
+    ];
+
+    let state = {
+      session: null,
+      agents: [],
+      selectedId: null,
+      editingId: null,
+      frameShape: "hex",
+      exportTs: ""
+    };
+
+    function getApiUrl() {
+      return (localStorage.getItem(LS_API_KEY) ?? DEFAULT_API_URL).trim();
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function formatUtcNow() {
+      const n = new Date();
+      const p = (v) => String(v).padStart(2, "0");
+      return `${n.getUTCFullYear()}-${p(n.getUTCMonth() + 1)}-${p(n.getUTCDate())} ${p(n.getUTCHours())}:${p(n.getUTCMinutes())} UTC`;
+    }
+
+    function hashStr(s) {
+      let h = 2166136261;
+      for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return h >>> 0;
+    }
+
+    function buildQrSvg(seed, accent) {
+      const size = 21;
+      const g = Array.from({ length: size }, () => Array(size).fill(false));
+      const res = Array.from({ length: size }, () => Array(size).fill(false));
+      const finder = (r0, c0) => {
+        for (let r = -1; r <= 7; r++) {
+          for (let c = -1; c <= 7; c++) {
+            const rr = r0 + r, cc = c0 + c;
+            if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+            res[rr][cc] = true;
+            g[rr][cc] = !(r === -1 || r === 7 || c === -1 || c === 7) &&
+              (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4));
+          }
+        }
+      };
+      finder(0, 0); finder(0, size - 7); finder(size - 7, 0);
+      for (let i = 8; i < size - 8; i++) {
+        res[6][i] = res[i][6] = true;
+        g[6][i] = g[i][6] = i % 2 === 0;
+      }
+      let st = hashStr(seed);
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (!res[r][c]) {
+            st = (Math.imul(st, 1664525) + 1013904223) >>> 0;
+            g[r][c] = (st >>> 24) % 2 === 0;
+          }
+        }
+      }
+      let rects = "";
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (g[r][c]) rects += `<rect x="${c}" y="${r}" width="1" height="1" fill="#090d14"/>`;
+        }
+      }
+      return `<div style="width:128px;height:128px;padding:9px;background:#f8fafc;border:2px solid ${accent};flex-shrink:0;">
+        <svg width="106" height="106" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges">${rects}</svg>
+      </div>`;
+    }
+
+    function buildBarcodeSvg(seed, accent) {
+      let st = hashStr(seed + "|BAR");
+      let x = 0;
+      const bars = [{ x: 0, w: 3 }, { x: 5, w: 2 }];
+      x = 10;
+      for (let i = 0; i < 52; i++) {
+        st = (Math.imul(st, 1103515245) + 12345) >>> 0;
+        const w = ((st >>> 16) % 4) + 1.5;
+        const gap = ((st >>> 20) % 3) + 1.8;
+        bars.push({ x, w });
+        x += w + gap;
+      }
+      bars.push({ x, w: 2 }, { x: x + 4, w: 4 });
+      const total = x + 8;
+      const rects = bars.map((b, i) => {
+        const h = (i < 2 || i >= bars.length - 2) ? 62 : 52;
+        const fill = i % 7 === 0 ? accent : "#e2e8f0";
+        return `<rect x="${b.x}" y="0" width="${b.w}" height="${h}" fill="${fill}" opacity="0.9"/>`;
+      }).join("");
+      return `<svg width="100%" height="62" viewBox="0 0 ${total} 62" preserveAspectRatio="none">${rects}</svg>`;
+    }
+
+    async function renderPortraitCanvasDataUrl(agent, shape) {
+      const size = 540, pad = 28, inner = size - pad * 2;
+      const isRed = agent.accent === "crimson";
+      const primary = isRed ? "#ef4444" : "#22d3ee";
+      const glow = isRed ? "rgba(239,68,68,0.55)" : "rgba(34,211,238,0.55)";
+
+      const canvas = document.createElement("canvas");
+      canvas.width = size; canvas.height = size;
+      const ctx = canvas.getContext("2d");
+
+      function trace(x, y, w, h) {
+        ctx.beginPath();
+        if (shape === "hex") {
+          const cx = x + w / 2, cy = y + h / 2, rx = w * 0.48, ry = h * 0.49;
+          ctx.moveTo(cx, cy - ry);
+          ctx.lineTo(cx + rx, cy - ry * 0.5);
+          ctx.lineTo(cx + rx, cy + ry * 0.5);
+          ctx.lineTo(cx, cy + ry);
+          ctx.lineTo(cx - rx, cy + ry * 0.5);
+          ctx.lineTo(cx - rx, cy - ry * 0.5);
+          ctx.closePath();
+        } else {
+          const cut = Math.round(Math.min(w, h) * 0.11);
+          ctx.moveTo(x + cut, y); ctx.lineTo(x + w - cut, y);
+          ctx.lineTo(x + w, y + cut); ctx.lineTo(x + w, y + h - cut);
+          ctx.lineTo(x + w - cut, y + h); ctx.lineTo(x + cut, y + h);
+          ctx.lineTo(x, y + h - cut); ctx.lineTo(x, y + cut);
+          ctx.closePath();
+        }
+      }
+
+      trace(pad - 10, pad - 10, inner + 20, inner + 20);
+      ctx.strokeStyle = isRed ? "rgba(239,68,68,0.2)" : "rgba(34,211,238,0.2)";
+      ctx.lineWidth = 2; ctx.stroke();
+
+      let img = null;
+      if (agent.foto_url) {
+        img = await new Promise((resolve) => {
+          const im = new Image();
+          if (/^https?:\/\//i.test(agent.foto_url)) im.crossOrigin = "anonymous";
+          im.onload = () => resolve(im);
+          im.onerror = () => resolve(null);
+          im.src = agent.foto_url;
+        });
+      }
+
+      ctx.save();
+      trace(pad, pad, inner, inner);
+      ctx.clip();
+      const grad = ctx.createLinearGradient(0, pad, 0, pad + inner);
+      grad.addColorStop(0, "#131922"); grad.addColorStop(1, "#070a0e");
+      ctx.fillStyle = grad; ctx.fillRect(pad, pad, inner, inner);
+
+      if (img) {
+        const sc = Math.max(inner / img.width, inner / img.height);
+        const dw = img.width * sc, dh = img.height * sc;
+        ctx.drawImage(img, pad + (inner - dw) / 2, pad + (inner - dh) * 0.25, dw, dh);
+      } else {
+        const initials = (agent.codename || "AG").slice(0, 2).toUpperCase();
+        ctx.fillStyle = "rgba(148,163,184,0.12)";
+        ctx.beginPath(); ctx.arc(size / 2, size / 2 - 22, inner * 0.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = primary;
+        ctx.font = "700 92px Orbitron, sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(initials, size / 2, size / 2 + 4);
+      }
+
+      const vig = ctx.createLinearGradient(0, pad + inner * 0.55, 0, pad + inner);
+      vig.addColorStop(0, "rgba(6,9,14,0)"); vig.addColorStop(1, "rgba(6,9,14,0.6)");
+      ctx.fillStyle = vig; ctx.fillRect(pad, pad, inner, inner);
+      ctx.restore();
+
+      ctx.save();
+      trace(pad, pad, inner, inner);
+      ctx.shadowColor = glow; ctx.shadowBlur = 16;
+      ctx.strokeStyle = primary; ctx.lineWidth = 3.5; ctx.stroke();
+      ctx.restore();
+
+      try { return canvas.toDataURL("image/png"); } catch { return ""; }
+    }
+
+    async function buildCardHtml(agent, ts) {
+      const isRed = agent.accent === "crimson";
+      const accent = isRed ? "#ef4444" : "#22d3ee";
+      const soft = isRed ? "rgba(239,68,68,0.14)" : "rgba(34,211,238,0.14)";
+      const border = isRed ? "rgba(239,68,68,0.48)" : "rgba(34,211,238,0.45)";
+      const badgeBg = isRed ? "#450a0a" : "#083344";
+      const badgeText = isRed ? "#fca5a5" : "#67e8f9";
+      const glow = isRed ? "rgba(239,68,68,0.25)" : "rgba(34,211,238,0.25)";
+      const secText = isRed ? "#fda4af" : "#7dd3fc";
+
+      const portrait = await renderPortraitCanvasDataUrl(agent, state.frameShape);
+      const skills = String(agent.kemampuan || "")
+        .split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean).slice(0, 8);
+      const skillsHtml = skills.length
+        ? skills.map((s) => `<span style="padding:8px 18px;background:${soft};border:1.5px solid ${border};color:#e2e8f0;font-size:21px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;">${escapeHtml(s)}</span>`).join("")
+        : `<span style="color:#64748b;font-size:22px;">Not specified</span>`;
+
+      const len = String(agent.codename || "").length;
+      const codeSize = len <= 8 ? 86 : len <= 11 ? 72 : len <= 14 ? 60 : 48;
+
+      return `
+      <div class="tactical-card">
+        <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 24%, ${glow} 0%, rgba(15,23,42,.22) 38%, rgba(4,6,10,.86) 88%);"></div>
+        <svg width="1080" height="1600" viewBox="0 0 1080 1600" style="position:absolute;inset:0;">
+          <polygon points="0,0 76,0 0,76" fill="#030508"/>
+          <polygon points="1080,0 1004,0 1080,76" fill="#030508"/>
+          <polygon points="1080,1600 1004,1600 1080,1524" fill="#030508"/>
+          <polygon points="0,1600 76,1600 0,1524" fill="#030508"/>
+          <polygon points="76,28 1004,28 1052,76 1052,1524 1004,1572 76,1572 28,1524 28,76" fill="none" stroke="${accent}" stroke-width="3" opacity="0.85"/>
+          <polygon points="86,48 994,48 1032,86 1032,1514 994,1552 86,1552 48,1514 48,86" fill="none" stroke="rgba(148,163,184,0.25)" stroke-width="1.5"/>
+          <path d="M44 128 L44 82 L88 38 L142 38" fill="none" stroke="${accent}" stroke-width="5"/>
+          <path d="M1036 128 L1036 82 L992 38 L938 38" fill="none" stroke="${accent}" stroke-width="5"/>
+          <path d="M44 1472 L44 1518 L88 1562 L142 1562" fill="none" stroke="${accent}" stroke-width="5"/>
+          <path d="M1036 1472 L1036 1518 L992 1562 L938 1562" fill="none" stroke="${accent}" stroke-width="5"/>
+          <line x1="88" y1="184" x2="992" y2="184" stroke="rgba(148,163,184,.28)" stroke-width="1.5"/>
+          <rect x="88" y="182" width="130" height="4" fill="${accent}"/>
+          <rect x="930" y="182" width="62" height="4" fill="${accent}"/>
+        </svg>
+
+        <div class="card-content">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;height:98px;">
+            <div style="display:flex;align-items:center;gap:18px;">
+              <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
+                <polygon points="32,4 58,18 58,46 32,60 6,46 6,18" stroke="${accent}" stroke-width="2.5" fill="rgba(15,23,42,.7)"/>
+                <path d="M32 20 L39 32 L32 44 L25 32 Z" fill="${accent}"/>
+              </svg>
+              <div>
+                <div class="tactical" style="font-size:26px;font-weight:700;letter-spacing:.14em;color:#f8fafc;">${escapeHtml((agent.organisasi || "AEGIS DIVISION").toUpperCase())}</div>
+                <div class="mono" style="font-size:18px;letter-spacing:.16em;color:${secText};margin-top:6px;">CLEARANCE: ${escapeHtml((agent.clearance || "LEVEL 7").toUpperCase())} // ${escapeHtml((agent.status || "ACTIVE").toUpperCase())}</div>
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <div class="mono" style="font-size:15px;letter-spacing:.2em;color:#94a3b8;">PERSONNEL ID</div>
+              <div class="tactical" style="font-size:28px;font-weight:700;letter-spacing:.1em;color:${accent};margin-top:4px;">${escapeHtml(agent.id.toUpperCase())}</div>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;align-items:center;text-align:center;margin-top:16px;">
+            <img src="${portrait}" alt="${escapeHtml(agent.codename)}" style="width:430px;height:430px;object-fit:contain;" />
+            <div class="tactical" style="font-size:${codeSize}px;font-weight:900;letter-spacing:.11em;color:#fff;margin-top:12px;line-height:1.05;text-shadow:0 0 28px ${glow};">${escapeHtml((agent.codename || "AGENT").toUpperCase())}</div>
+            <div class="mono" style="margin-top:16px;padding:9px 30px;background:${badgeBg};border:1.5px solid ${border};border-radius:9999px;font-size:21px;font-weight:600;letter-spacing:.22em;color:${badgeText};">
+              CALLSIGN: ${escapeHtml((agent.callsign || "SIERRA-00").toUpperCase())}
+            </div>
+          </div>
+
+          <div style="border-top:1px solid rgba(148,163,184,.28);border-bottom:1px solid rgba(148,163,184,.28);padding:24px 0;margin-top:24px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;column-gap:36px;row-gap:22px;">
+              <div style="border-bottom:1px solid rgba(148,163,184,.14);padding-bottom:14px;">
+                <div class="mono" style="font-size:15px;letter-spacing:.2em;color:#94a3b8;margin-bottom:6px;">FULL NAME</div>
+                <div style="font-size:33px;font-weight:700;color:#f8fafc;">${escapeHtml(agent.nama)}</div>
+              </div>
+              <div style="border-bottom:1px solid rgba(148,163,184,.14);padding-bottom:14px;">
+                <div class="mono" style="font-size:15px;letter-spacing:.2em;color:#94a3b8;margin-bottom:6px;">GENDER</div>
+                <div style="font-size:33px;font-weight:700;color:#f8fafc;">${escapeHtml(agent.jenis_kelamin)}</div>
+              </div>
+              <div style="grid-column:span 2;">
+                <div class="mono" style="font-size:15px;letter-spacing:.2em;color:#94a3b8;margin-bottom:6px;">AFFILIATION</div>
+                <div style="font-size:32px;font-weight:700;color:${secText};">${escapeHtml(agent.organisasi)}</div>
+              </div>
+              <div style="grid-column:span 2;">
+                <div class="mono" style="font-size:15px;letter-spacing:.2em;color:#94a3b8;margin-bottom:12px;">CAPABILITIES</div>
+                <div style="display:flex;flex-wrap:wrap;gap:10px;">${skillsHtml}</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top:22px;background:rgba(15,23,42,.56);border:1px solid rgba(148,163,184,.24);padding:22px 26px;min-height:172px;">
+            <div style="display:flex;justify-content:space-between;margin-bottom:10px;">
+              <span class="mono" style="font-size:15px;font-weight:600;letter-spacing:.22em;color:${accent};">BRIEF // DOSSIER NOTES</span>
+              <span class="mono" style="font-size:14px;letter-spacing:.16em;color:#64748b;">EYES ONLY</span>
+            </div>
+            <p style="margin:0;font-size:25px;line-height:1.4;color:#cbd5e1;">${escapeHtml(agent.detail_singkat || "No operational summary filed.")}</p>
+          </div>
+
+          <div style="margin-top:20px;">
+            <div style="border-top:2px dashed rgba(148,163,184,.35);margin-bottom:22px;"></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:28px;">
+              <div style="flex:1;">
+                ${buildBarcodeSvg(agent.id + "-" + agent.codename, accent)}
+                <div class="mono" style="display:flex;justify-content:space-between;font-size:15px;letter-spacing:.14em;color:#94a3b8;margin-top:12px;">
+                  <span>EXPORTED: ${escapeHtml(ts || formatUtcNow())}</span>
+                  <span style="color:${secText};">${escapeHtml(agent.id.toUpperCase())}</span>
+                </div>
+                <div class="mono" style="display:inline-block;margin-top:12px;padding:6px 14px;border:1.5px solid ${border};background:rgba(15,23,42,.65);font-size:15px;font-weight:600;letter-spacing:.22em;color:${accent};">
+                  VERIFIED DATABASE RECORD
+                </div>
+              </div>
+              ${buildQrSvg(agent.id + "|" + agent.codename + "|" + agent.callsign, accent)}
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    async function postApi(payload) {
+      const res = await fetch(getApiUrl(), {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload),
+        redirect: "follow"
+      });
+      return JSON.parse(await res.text());
+    }
+
+    function loadLocal() {
+      const raw = localStorage.getItem(LS_DATA_KEY);
+      if (!raw) {
+        localStorage.setItem(LS_DATA_KEY, JSON.stringify(STARTER_AGENTS));
+        return STARTER_AGENTS.slice();
+      }
+      try { return JSON.parse(raw); } catch { return STARTER_AGENTS.slice(); }
+    }
+
+    function saveLocal(list) {
+      localStorage.setItem(LS_DATA_KEY, JSON.stringify(list));
+    }
+
+    async function syncAgents() {
+      const url = getApiUrl();
+      if (url) {
+        try {
+          const query = state.session && state.session.mode === "sheets"
+            ? `action=list&token=${encodeURIComponent(state.session.token)}`
+            : "action=public_list";
+          const r = await fetch(`${url}${url.includes("?") ? "&" : "?"}${query}`);
+          const j = JSON.parse(await r.text());
+          if (j.ok && Array.isArray(j.data)) {
+            state.agents = j.data;
+            saveLocal(j.data);
+          } else {
+            state.agents = loadLocal();
+          }
+        } catch {
+          state.agents = loadLocal();
+        }
+      } else {
+        state.agents = loadLocal();
+      }
+      if (!state.selectedId && state.agents.length) state.selectedId = state.agents[0].id;
+      renderAll();
+    }
+
+    function getActiveAgent() {
+      return state.agents.find((a) => a.id === state.selectedId) || state.agents[0] || null;
+    }
+
+    async function renderCard(agent, ts) {
+      const preview = document.getElementById("preview-card-mount");
+      const exportMount = document.getElementById("export-card-mount");
+      if (!agent) {
+        preview.innerHTML = "";
+        exportMount.innerHTML = "";
+        return;
+      }
+      const html = await buildCardHtml(agent, ts);
+      preview.innerHTML = html;
+      exportMount.innerHTML = html;
+    }
+
+    function renderAll() {
+      const q = document.getElementById("search-input").value.trim().toLowerCase();
+      const orgSelect = document.getElementById("org-filter");
+      const prevOrg = orgSelect.value || "ALL";
+      const orgs = ["ALL", ...new Set(state.agents.map((a) => a.organisasi).filter(Boolean))];
+      orgSelect.innerHTML = orgs.map((o) => `<option value="${escapeHtml(o)}">${o === "ALL" ? "Semua Organisasi" : escapeHtml(o)}</option>`).join("");
+      orgSelect.value = orgs.includes(prevOrg) ? prevOrg : "ALL";
+
+      const filtered = state.agents.filter((a) => {
+        if (orgSelect.value !== "ALL" && a.organisasi !== orgSelect.value) return false;
+        if (!q) return true;
+        return [a.id, a.nama, a.codename, a.callsign, a.organisasi, a.kemampuan].join(" ").toLowerCase().includes(q);
+      });
+
+      const isAdmin = Boolean(state.session);
+      const modeLabel = getApiUrl() && state.session?.mode === "sheets" ? "Google Sheet Live" : "Local Storage";
+      document.getElementById("roster-count").textContent = `${filtered.length} dari ${state.agents.length} profil · ${modeLabel}${isAdmin ? "" : " · Mode Lihat"}`;
+
+      document.getElementById("open-api-btn").classList.toggle("hidden", !isAdmin);
+      document.getElementById("logout-btn").classList.toggle("hidden", !isAdmin);
+      document.getElementById("signin-nav-btn").classList.toggle("hidden", isAdmin);
+      document.getElementById("add-agent-btn").classList.toggle("hidden", !isAdmin);
+      document.getElementById("edit-agent-btn").classList.toggle("hidden", !isAdmin);
+      document.getElementById("delete-agent-btn").classList.toggle("hidden", !isAdmin);
+      document.getElementById("accent-control-wrap").classList.toggle("hidden", !isAdmin);
+
+      const listEl = document.getElementById("roster-list");
+      if (!filtered.length) {
+        listEl.innerHTML = `<div style="padding:36px;text-align:center;color:#64748b;font-size:13px;">Tidak ada data anggota yang cocok.</div>`;
+      } else {
+        listEl.innerHTML = filtered.map((a) => {
+          const active = a.id === state.selectedId ? "active" : "";
+          const thumb = a.foto_url
+            ? `<img src="${escapeHtml(a.foto_url)}" alt="" />`
+            : escapeHtml((a.codename || "AG").slice(0, 2));
+          return `<button type="button" class="roster-row ${active}" data-id="${escapeHtml(a.id)}">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+              <div class="avatar-mini">${thumb}</div>
+              <div style="min-width:0;">
+                <div style="font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.codename)}</div>
+                <div style="font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.nama)} · ${escapeHtml(a.callsign)}</div>
+              </div>
+            </div>
+            <div style="font-size:12px;color:#94a3b8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(a.organisasi)}</div>
+            <div class="mono" style="font-size:12px;color:#cbd5e1;">${escapeHtml(a.id)}</div>
+            <div class="mono" style="font-size:11px;color:#94a3b8;text-align:right;">${escapeHtml(a.status)}</div>
+          </button>`;
+        }).join("");
+        listEl.querySelectorAll(".roster-row").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.selectedId = btn.dataset.id;
+            document.getElementById("export-feedback").classList.add("hidden");
+            renderAll();
+          });
+        });
+      }
+
+      const active = getActiveAgent();
+      document.getElementById("detail-codename").textContent = active ? active.codename : "—";
+      document.getElementById("detail-sub").textContent = active ? `${active.nama} · ${active.id} · ${active.clearance}` : "Pilih anggota";
+      document.getElementById("frame-hex-btn").style.borderColor = state.frameShape === "hex" ? "#22d3ee" : "#334155";
+      document.getElementById("frame-chamfer-btn").style.borderColor = state.frameShape === "chamfer" ? "#22d3ee" : "#334155";
+      document.getElementById("accent-cyan-btn").style.borderColor = active?.accent === "cyan" ? "#22d3ee" : "#334155";
+      document.getElementById("accent-crimson-btn").style.borderColor = active?.accent === "crimson" ? "#ef4444" : "#334155";
+      renderCard(active, state.exportTs);
+    }
+
+    function openAppView() {
+      document.getElementById("login-view").classList.add("hidden");
+      document.getElementById("app-view").classList.remove("hidden");
+      syncAgents();
+    }
+
+    function openAgentModal(agent) {
+      state.editingId = agent ? agent.id : null;
+      document.getElementById("agent-modal-title").textContent = agent ? `Edit · ${agent.codename}` : "Tambah Anggota Baru";
+      document.getElementById("f-id").value = agent ? agent.id : `SHD-${Math.floor(1000 + Math.random() * 8999)}`;
+      document.getElementById("f-id").disabled = Boolean(agent);
+      document.getElementById("f-clearance").value = agent ? agent.clearance : "LEVEL 7";
+      document.getElementById("f-status").value = agent ? agent.status : "ACTIVE";
+      document.getElementById("f-codename").value = agent ? agent.codename : "";
+      document.getElementById("f-callsign").value = agent ? agent.callsign : "";
+      document.getElementById("f-nama").value = agent ? agent.nama : "";
+      document.getElementById("f-gender").value = agent ? agent.jenis_kelamin : "Male";
+      document.getElementById("f-org").value = agent ? agent.organisasi : "Aegis Tactical Division";
+      document.getElementById("f-accent").value = agent ? agent.accent : "cyan";
+      document.getElementById("f-skills").value = agent ? agent.kemampuan : "";
+      document.getElementById("f-brief").value = agent ? agent.detail_singkat : "";
+      document.getElementById("f-foto").value = agent ? agent.foto_url : "";
+      document.getElementById("agent-modal").classList.remove("hidden");
+    }
+
+    function openApiModal() {
+      document.getElementById("api-url-input").value = getApiUrl();
+      document.getElementById("api-test-msg").classList.add("hidden");
+      document.getElementById("api-modal").classList.remove("hidden");
+    }
+
+    // Event Bindings
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("login-error");
+      errBox.classList.add("hidden");
+      const u = document.getElementById("login-user").value.trim();
+      const p = document.getElementById("login-pass").value.trim();
+      const url = getApiUrl();
+
+      if (url) {
+        try {
+          const j = await postApi({ action: "login", username: u, password: p });
+          if (j.ok && j.data) {
+            state.session = { username: j.data.username, token: j.data.token, mode: "sheets" };
+            sessionStorage.setItem(SS_SESSION_KEY, JSON.stringify(state.session));
+            return openAppView();
+          }
+          errBox.textContent = j.message || "Login gagal.";
+          errBox.classList.remove("hidden");
+        } catch {
+          errBox.textContent = "Tidak dapat terhubung ke Google Apps Script URL.";
+          errBox.classList.remove("hidden");
+        }
+      } else {
+        if (u === "Sierra" && p === "Sierra12") {
+          state.session = { username: "Sierra", token: "local_" + Date.now(), mode: "local" };
+          sessionStorage.setItem(SS_SESSION_KEY, JSON.stringify(state.session));
+          openAppView();
+        } else {
+          errBox.textContent = "Username atau password salah. Hubungi Operator Sierra";
+          errBox.classList.remove("hidden");
+        }
+      }
+    });
+
+    document.getElementById("signin-nav-btn").addEventListener("click", () => {
+      document.getElementById("app-view").classList.add("hidden");
+      document.getElementById("login-view").classList.remove("hidden");
+    });
+
+    document.getElementById("back-to-public-btn").addEventListener("click", openAppView);
+
+    document.getElementById("logout-btn").addEventListener("click", () => {
+      sessionStorage.removeItem(SS_SESSION_KEY);
+      state.session = null;
+      openAppView();
+    });
+
+    document.getElementById("search-input").addEventListener("input", renderAll);
+    document.getElementById("org-filter").addEventListener("change", renderAll);
+    document.getElementById("add-agent-btn").addEventListener("click", () => {
+      if (!state.session) return;
+      openAgentModal(null);
+    });
+    document.getElementById("edit-agent-btn").addEventListener("click", () => {
+      if (!state.session) return;
+      const a = getActiveAgent();
+      if (a) openAgentModal(a);
+    });
+    document.getElementById("delete-agent-btn").addEventListener("click", async () => {
+      if (!state.session) return;
+      const a = getActiveAgent();
+      if (!a || !confirm(`Hapus profil ${a.codename} (${a.id})?`)) return;
+      if (getApiUrl() && state.session?.mode === "sheets") {
+        const j = await postApi({ action: "delete", token: state.session.token, id: a.id });
+        if (j.ok && Array.isArray(j.data)) state.agents = j.data;
+      } else {
+        state.agents = state.agents.filter((x) => x.id !== a.id);
+        saveLocal(state.agents);
+      }
+      state.selectedId = state.agents[0]?.id || null;
+      renderAll();
+    });
+
+    document.getElementById("frame-hex-btn").addEventListener("click", () => { state.frameShape = "hex"; renderAll(); });
+    document.getElementById("frame-chamfer-btn").addEventListener("click", () => { state.frameShape = "chamfer"; renderAll(); });
+    document.getElementById("accent-cyan-btn").addEventListener("click", () => {
+      if (!state.session) return;
+      const a = getActiveAgent(); if (!a) return;
+      a.accent = "cyan"; saveLocal(state.agents); renderAll();
+    });
+    document.getElementById("accent-crimson-btn").addEventListener("click", () => {
+      if (!state.session) return;
+      const a = getActiveAgent(); if (!a) return;
+      a.accent = "crimson"; saveLocal(state.agents); renderAll();
+    });
+
+    document.getElementById("f-foto-file").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const im = new Image();
+        im.onload = () => {
+          const sc = Math.min(1, 640 / Math.max(im.width, im.height));
+          const c = document.createElement("canvas");
+          c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
+          c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+          document.getElementById("f-foto").value = c.toDataURL("image/jpeg", 0.85);
+        };
+        im.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById("agent-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const record = {
+        id: document.getElementById("f-id").value.trim().toUpperCase(),
+        clearance: document.getElementById("f-clearance").value.trim().toUpperCase() || "LEVEL 7",
+        status: document.getElementById("f-status").value,
+        codename: document.getElementById("f-codename").value.trim().toUpperCase(),
+        callsign: (document.getElementById("f-callsign").value.trim() || "SIERRA-00").toUpperCase(),
+        nama: document.getElementById("f-nama").value.trim(),
+        jenis_kelamin: document.getElementById("f-gender").value,
+        organisasi: document.getElementById("f-org").value.trim() || "Aegis Tactical Division",
+        accent: document.getElementById("f-accent").value,
+        kemampuan: document.getElementById("f-skills").value.trim(),
+        detail_singkat: document.getElementById("f-brief").value.trim(),
+        foto_url: document.getElementById("f-foto").value.trim()
+      };
+      const isEdit = Boolean(state.editingId);
+      if (getApiUrl() && state.session?.mode === "sheets") {
+        const j = await postApi({ action: isEdit ? "update" : "create", token: state.session.token, agent: record });
+        if (j.ok && Array.isArray(j.data)) state.agents = j.data;
+        saveLocal(state.agents);
+      } else {
+        if (isEdit) {
+          state.agents = state.agents.map((x) => (x.id === record.id ? record : x));
+        } else {
+          state.agents.unshift(record);
+        }
+        saveLocal(state.agents);
+      }
+      state.selectedId = record.id;
+      document.getElementById("agent-modal").classList.add("hidden");
+      renderAll();
+    });
+
+    document.getElementById("close-agent-modal").addEventListener("click", () => document.getElementById("agent-modal").classList.add("hidden"));
+    document.getElementById("cancel-agent-modal").addEventListener("click", () => document.getElementById("agent-modal").classList.add("hidden"));
+    document.getElementById("open-api-btn").addEventListener("click", openApiModal);
+    document.getElementById("open-api-login-btn").addEventListener("click", openApiModal);
+    document.getElementById("close-api-modal").addEventListener("click", () => document.getElementById("api-modal").classList.add("hidden"));
+
+    document.getElementById("test-api-btn").addEventListener("click", async () => {
+      const msg = document.getElementById("api-test-msg");
+      const url = document.getElementById("api-url-input").value.trim();
+      msg.classList.remove("hidden", "notice-ok");
+      if (!url) { msg.textContent = "Masukkan URL Web App terlebih dahulu."; return; }
+      try {
+        const r = await fetch(`${url}${url.includes("?") ? "&" : "?"}action=ping`);
+        const j = JSON.parse(await r.text());
+        if (j.ok) {
+          msg.classList.add("notice-ok");
+          msg.textContent = "Koneksi berhasil: " + (j.data?.service || "API Aktif");
+        } else {
+          msg.textContent = j.message || "API merespons error.";
+        }
+      } catch {
+        msg.textContent = "Gagal terhubung. Pastikan deploy diset ke Anyone.";
+      }
+    });
+
+    document.getElementById("save-api-btn").addEventListener("click", () => {
+      const val = document.getElementById("api-url-input").value.trim();
+      if (val) localStorage.setItem(LS_API_KEY, val);
+      else localStorage.removeItem(LS_API_KEY);
+      document.getElementById("api-modal").classList.add("hidden");
+      if (state.session) syncAgents();
+    });
+
+    document.getElementById("export-id-btn").addEventListener("click", async () => {
+      const agent = getActiveAgent();
+      if (!agent) return;
+      const btn = document.getElementById("export-id-btn");
+      const fb = document.getElementById("export-feedback");
+      btn.disabled = true; btn.textContent = "Merender PNG...";
+      fb.classList.add("hidden");
+      try {
+        state.exportTs = formatUtcNow();
+        await renderCard(agent, state.exportTs);
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        const target = document.querySelector("#export-card-mount .tactical-card");
+        const canvas = await html2canvas(target, {
+          width: 1080, height: 1600, scale: 1,
+          backgroundColor: "#06080c", useCORS: true, allowTaint: false, logging: false
+        });
+        const a = document.createElement("a");
+        a.download = `Tactical-ID-${agent.codename.replace(/\W+/g, "_")}-${agent.id}.png`;
+        a.href = canvas.toDataURL("image/png", 1.0);
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        fb.className = "notice notice-ok";
+        fb.textContent = `PNG 1080×1600 berhasil diunduh untuk ${agent.codename}.`;
+        fb.classList.remove("hidden");
+      } catch {
+        fb.className = "notice";
+        fb.textContent = "Export gagal. Jika foto berasal dari URL luar tanpa CORS, silakan upload foto langsung.";
+        fb.classList.remove("hidden");
+      } finally {
+        btn.disabled = false; btn.textContent = "Export Tactical ID";
+      }
+    });
+
+    // Load public database immediately or restore existing admin session
+    (function init() {
+      try {
+        const saved = sessionStorage.getItem(SS_SESSION_KEY);
+        if (saved) {
+          state.session = JSON.parse(saved);
+        }
+      } catch {}
+      openAppView();
+    })();
+  </script>
+</body>
+</html>
